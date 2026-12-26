@@ -1,0 +1,26 @@
+name: Publicar versão
+# O "Publicar atualização.command" envia os arquivos em partes para o ramo "envio".
+# Aqui eles são juntados, conferidos e viram uma versão pública.
+on:
+  push:
+    branches: [envio]
+permissions:
+  contents: write
+jobs:
+  versao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Junta, confere e publica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V=$(cat pacote/versao.txt)
+          [[ "$V" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          mkdir saida
+          for f in "FreeMySpace-$V.zip" FreeMySpace-Apple-Silicon.dmg FreeMySpace-Intel.dmg; do cat "pacote/$f.parte-"* > "saida/$f"; done
+          cp pacote/SHA256.txt saida/
+          (cd saida && sha256sum -c SHA256.txt)
+          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" saida/* --clobber
+          else gh release create "v$V" saida/* --target main --latest --title "FreeMySpace $V" --notes "Instaladores para Apple Silicon e Intel. Requer macOS 14 ou superior. Site: https://freemyspace.com.br"; fi
